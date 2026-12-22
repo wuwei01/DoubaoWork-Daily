@@ -1,21 +1,20 @@
-name: 🫘 Doubao Work Daily
+name: Doubao Work Daily
 
-run-name: "Doubao Work ${{ inputs.mode || 'query' }}"
+run-name: Doubao Work ${{ inputs.mode || 'schedule' }}
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "query = 只读核验；claim = 明确提交一次签到"
+        description: query=read-only check; claim=submit one checkin
         required: true
         default: query
         type: choice
         options:
           - query
           - claim
-  # 定时默认关闭；确认账号可用后取消下面两行注释
-  # schedule:
-  #   - cron: "15 1 * * *"
+  schedule:
+    - cron: '15 1 * * *'
 
 permissions:
   contents: read
@@ -34,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
       - name: Restore Doubao Work check-in ledger
         uses: actions/cache/restore@v4
         with:
@@ -43,8 +42,8 @@ jobs:
           restore-keys: |
             doubaowork-state-
       - run: pip install requests
-      - name: Query only (default)
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'query' }}
+      - name: Query only (manual query)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'query' }}
         env:
           DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
           DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
@@ -57,8 +56,8 @@ jobs:
           BARK_URL: ${{ secrets.BARK_URL }}
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
         run: python doubaowork_daily.py --query
-      - name: Claim once (explicit dispatch only)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'claim' }}
+      - name: Claim once (schedule or explicit dispatch)
+        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'claim') }}
         env:
           DOUBAOWORK_COOKIES: ${{ secrets.DOUBAOWORK_COOKIES }}
           DOUBAOWORK_COOKIE: ${{ secrets.DOUBAOWORK_COOKIE }}
@@ -72,7 +71,7 @@ jobs:
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
         run: python doubaowork_daily.py
       - name: Save Doubao Work check-in ledger
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'claim' && hashFiles('doubaowork_state.json') != ''
+        if: always() && hashFiles('doubaowork_state.json') != ''
         uses: actions/cache/save@v4
         with:
           path: doubaowork_state.json
